@@ -1,28 +1,49 @@
-PKG_VERSION := release-1.13
-PKG_COMMIT := d8c80cc
-TALOS_VERSION := v1.13.6
-SBCOVERLAY_VERSION := v0.2.0
+-include .env .state.env
+export
 
-PUSH ?= true
-REGISTRY ?= ghcr.io
-REGISTRY_USERNAME ?= charliebravo636
-TAG ?= $(shell git describe --tags --exact-match)
+define set_state
+grep -q '^$(1)[[:space:]]*:=' .state.env 2>/dev/null || printf '%s := %s\n' '$(1)' "$(2)" >> .state.env
+endef
 
-SED ?= sed
-ASSET_TYPE ?= rpi_5
-CONFIG_TXT ?= dtparam=i2c_arm=on
 
-EXTENSIONS := "ghcr.io/siderolabs/gvisor:20260622.0@sha256:9ceeb9e8950dae906e9d1219e2745ac3866e5041ca0d0f72680cca0fb20d13fd"
-EXTENSIONS += "ghcr.io/siderolabs/iscsi-tools:v0.2.0@sha256:6dcc959cb165826261a40b453277aea5b75dcc4ffe583058a2a42be7abb74e81"
-EXTENSIONS += "ghcr.io/siderolabs/util-linux-tools:2.41.4@sha256:f60939819154f68fe7d8bfa3f8fd0c519d61babe2f547b39b64839c1ad9a3001"
-EXTENSION_ARGS := $(foreach ext,$(EXTENSIONS),--system-extension-image $(ext))
+#
+# Talos Builder Variables, will be fetched for ENV variables if not set in the Makefile
+#
 
-EXTRA_KERNEL_ARGS ?=
-EXTRA_KERNEL := $(foreach arg,$(EXTRA_KERNEL_ARGS),--extra-kernel-arg $(arg))
+#PKG_VERSION := release-1.13
+#PKG_COMMIT := d8c80cc
+#TALOS_VERSION := v1.13.6
+#SBCOVERLAY_VERSION := v0.2.0
 
 PKG_REPOSITORY := https://github.com/siderolabs/pkgs.git
 TALOS_REPOSITORY := https://github.com/siderolabs/talos.git
 SBCOVERLAY_REPOSITORY := https://github.com/siderolabs/sbc-raspberrypi
+
+#
+# RPI Config Builder Variables, will be fetched for ENV variables if not set in the Makefile
+#
+
+LINUX_REPOSITORY := https://github.com/raspberrypi/linux.git
+#LINUX_VERSION := 6.18.48
+
+#
+# Own Registry Variables, will be fetched for ENV variables if not set in the Makefile
+#
+
+PUSH ?= true
+TAG ?= $(shell git describe --tags --exact-match)
+
+SED ?= sed
+ASSET_TYPE ?= rpi_5
+#CONFIG_TXT ?= dtparam=i2c_arm=on
+
+#EXTENSIONS := "ghcr.io/siderolabs/gvisor:20260622.0@sha256:9ceeb9e8950dae906e9d1219e2745ac3866e5041ca0d0f72680cca0fb20d13fd"
+#EXTENSIONS += "ghcr.io/siderolabs/iscsi-tools:v0.2.0@sha256:6dcc959cb165826261a40b453277aea5b75dcc4ffe583058a2a42be7abb74e81"
+#EXTENSIONS += "ghcr.io/siderolabs/util-linux-tools:2.41.4@sha256:f60939819154f68fe7d8bfa3f8fd0c519d61babe2f547b39b64839c1ad9a3001"
+EXTENSION_ARGS := $(foreach ext,$(EXTENSIONS),--system-extension-image $(ext))
+
+EXTRA_KERNEL_ARGS ?=
+EXTRA_KERNEL := $(foreach arg,$(EXTRA_KERNEL_ARGS),--extra-kernel-arg $(arg))
 
 CHECKOUTS_DIRECTORY := $(PWD)/checkouts
 PATCHES_DIRECTORY := $(PWD)/patches
@@ -37,7 +58,10 @@ SBCOVERLAY_TAG ?= $(shell cd $(CHECKOUTS_DIRECTORY)/sbc-raspberrypi && git descr
 .PHONY: help
 help:
 	@echo "debug            : Show Debug Variables"
-	@echo "checkouts        : Clone repositories required for the build"
+	@echo "checkouts-talos  : Clone talos repository required for the build"
+	@echo "checkouts-pkgs   : Clone pkgs repository required for the build"
+	@echo "checkouts-sbc    : Clone sbc-raspberrypi repository required for the build"
+	@echo "checkouts-rpi5   : Clone repositories required for the Makefile Update for Raspberry Pi 5"
 	@echo "patches          : Apply all patches for Raspberry Pi 5"
 	@echo "kernel           : Build kernel"
 	@echo "overlay          : Build Raspberry Pi 5 overlay"
@@ -47,7 +71,9 @@ help:
 	@echo "installer        : Build installer"
 	@echo "image            : Build disk image for Raspberry Pi 5"
 	@echo "pi5              : Full build pipeline for Raspberry Pi 5"
+	@echo "checkouts-clean  : Clean up talos, pkgs and sbc-raspberrypi checkouts"
 	@echo "clean            : Clean up any remains"
+	@echo "clean-rpi5       : Clean up any remains for Raspberry Pi 5 Linux Repository"
 #
 # Debug
 #
@@ -61,22 +87,50 @@ debug:
 #
 # Checkouts
 #
-.PHONY: checkouts checkouts-clean
-checkouts:
+.PHONY: checkouts-talos checkouts-pkgs checkouts-sbc checkouts-rpi5 checkouts-clean
+checkouts-talos:
+	git clone -c advice.detachedHead=false --single-branch --branch "$(TALOS_VERSION)" "$(TALOS_REPOSITORY)" "$(CHECKOUTS_DIRECTORY)/talos"
+
+fetch-pkgs-versions:
+	@PKGS_VER=$$(grep -E '^PKGS[[:space:]]*\?=' $(CHECKOUTS_DIRECTORY)/talos/Makefile | awk '{print $$3}'); \
+	PKG_COMMIT=$${PKGS_VER##*-g}; \
+	PKG_VERSION=$$(echo "$$PKGS_VER" | sed -E 's/^v?([0-9]+\.[0-9]+).*/release-\1/'); \
+	echo "PKG_VERSION: $$PKG_VERSION"; \
+	echo "PKG_COMMIT: $$PKG_COMMIT"; \
+	$(call set_state,PKG_VERSION,$$PKG_VERSION); \
+	$(call set_state,PKG_COMMIT,$$PKG_COMMIT)
+
+checkouts-pkgs:
 	git clone -c advice.detachedHead=false --single-branch --branch "$(PKG_VERSION)" "$(PKG_REPOSITORY)" "$(CHECKOUTS_DIRECTORY)/pkgs"
 	cd "$(CHECKOUTS_DIRECTORY)/pkgs" && git reset --hard "$(PKG_COMMIT)"
-	git clone -c advice.detachedHead=false --single-branch --branch "$(TALOS_VERSION)" "$(TALOS_REPOSITORY)" "$(CHECKOUTS_DIRECTORY)/talos"
-	git clone -c advice.detachedHead=false --single-branch --branch "$(SBCOVERLAY_VERSION)" "$(SBCOVERLAY_REPOSITORY)" "$(CHECKOUTS_DIRECTORY)/sbc-raspberrypi"
+
+fetch-pkgs-tool-versions:
+	@LINUX_VERSION=$$(grep -E 'linux_version:[[:space:]]' $(CHECKOUTS_DIRECTORY)/pkgs/Pkgfile | awk '{print $$2}'); \
+	echo "LINUX_VERSION: $$LINUX_VERSION"; \
+	$(call set_state,LINUX_VERSION,$$LINUX_VERSION)
+
+
+#checkouts:
+#	git clone -c advice.detachedHead=false --single-branch --branch "$(SBCOVERLAY_VERSION)" "$(SBCOVERLAY_REPOSITORY)" "$(CHECKOUTS_DIRECTORY)/sbc-raspberrypi"
+
+checkouts-rpi5:
+	git clone -c advice.detachedHead=false --single-branch --branch "$(LINUX_VERSION)" "$(LINUX_REPOSITORY)" "$(CHECKOUTS_DIRECTORY)/rpi-linux"
+
+checkouts: checkouts-talos fetch-pkgs-versions checkouts-pkgs checkouts-sbc checkouts-rpi5
+
 
 checkouts-clean:
 	rm -rf "$(CHECKOUTS_DIRECTORY)/pkgs"
 	rm -rf "$(CHECKOUTS_DIRECTORY)/talos"
 	rm -rf "$(CHECKOUTS_DIRECTORY)/sbc-raspberrypi"
 
+checkouts-clean-rpi5:
+	rm -rf "$(CHECKOUTS_DIRECTORY)/rpi-linux"
+
 #
 # Patches
 #
-.PHONY: patches-pkgs patches-talos patches-sbc-raspberrypi patches patches
+.PHONY: patches-pkgs patches-talos patches-sbc-raspberrypi patches-linux patches patches
 patches-pkgs:
 	cd "$(CHECKOUTS_DIRECTORY)/pkgs" && \
 		git am "$(PATCHES_DIRECTORY)/siderolabs/pkgs/0001-Patched-for-Raspberry-Pi5.patch" && \
@@ -188,4 +242,4 @@ image:
 pi5: checkouts-clean checkouts patches kernel initramfs-kernel installer-base imager overlay installer image
 
 .PHONY: clean
-clean: checkouts-clean
+clean: checkouts-clean clean-rpi5
