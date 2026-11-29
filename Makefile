@@ -1,5 +1,5 @@
 -include .env .state.env
-export
+#export
 
 define set_state
 grep -q '^$(1)[[:space:]]*:=' .state.env 2>/dev/null || printf '%s := %s\n' '$(1)' "$(2)" >> .state.env
@@ -33,8 +33,9 @@ EXTENSIONS_VERSION := $(TALOS_VERSION)
 
 LINUX_REPOSITORY := https://github.com/raspberrypi/linux.git
 #LINUX_VERSION := 6.18.48
-LINUX_BRANCH = $(basename $(LINUX_VERSION)).y
+LINUX_BRANCH = rpi-$(basename $(LINUX_VERSION)).y
 
+UBOOT_REPOSITORY := https://github.com/raspberrypi/uboot.git
 #
 # Own Registry Variables, will be fetched for ENV variables if not set in the Makefile
 #
@@ -118,9 +119,7 @@ checkouts-sbc:
 
 fetch-pkgs-tool-versions:
 	@LINUX_VERSION=$$(grep -E 'linux_version:[[:space:]]' $(CHECKOUTS_DIRECTORY)/pkgs/Pkgfile | awk '{print $$2}'); \
-	LINUX_SHA256=$$(grep -E 'raspberry_pi_kernel_sha256:[[:space:]]' $(CHECKOUTS_DIRECTORY)/pkgs/Pkgfile | awk '{print $$2}'); \
-	UBOOT_VERSION=$$(grep -E 'u_boot_version:[[:space:]]' $(CHECKOUTS_DIRECTORY)/sbc-raspberrypi/Pkgfile | awk '{print $$2}'); \
-	UBOOT_SHA256=$$(grep -E 'u_boot_sha256:[[:space:]]' $(CHECKOUTS_DIRECTORY)/sbc-raspberrypi/Pkgfile | awk '{print $$2}'); \
+	UBOOT_VERSION=$$(grep -E 'uboot_version:[[:space:]]' $(CHECKOUTS_DIRECTORY)/sbc-raspberrypi/Pkgfile | awk '{print $$2}'); \
 	$(call set_state,LINUX_VERSION,$$LINUX_VERSION); \
 	$(call set_state,LINUX_SHA256,$$LINUX_SHA256); \
 	$(call set_state,UBOOT_VERSION,$$UBOOT_VERSION); \
@@ -139,6 +138,7 @@ checkouts-clean:
 	rm -rf "$(CHECKOUTS_DIRECTORY)/pkgs"
 	rm -rf "$(CHECKOUTS_DIRECTORY)/talos"
 	rm -rf "$(CHECKOUTS_DIRECTORY)/sbc-raspberrypi"
+	rm -rf "$(CHECKOUTS_DIRECTORY)/overlays"
 
 checkouts-clean-rpi5:
 	rm -rf "$(CHECKOUTS_DIRECTORY)/rpi-linux"
