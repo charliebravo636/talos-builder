@@ -24,13 +24,16 @@ EXTENSIONS_REPOSITORY := https://github.com/siderolabs/extensions
 
 SBCOVERLAY_IMAGE := ghcr.io/siderolabs/sbc-raspberrypi
 
+OVERLAY_VERSION := $(TALOS_VERSION)
+EXTENSIONS_VERSION := $(TALOS_VERSION)
+
 #
 # RPI Config Builder Variables, will be fetched for ENV variables if not set in the Makefile
 #
 
 LINUX_REPOSITORY := https://github.com/raspberrypi/linux.git
 #LINUX_VERSION := 6.18.48
-LINUX_BRANCH := $(basename $(LINUX_VERSION)).y
+LINUX_BRANCH = $(basename $(LINUX_VERSION)).y
 
 #
 # Own Registry Variables, will be fetched for ENV variables if not set in the Makefile
@@ -54,9 +57,9 @@ EXTRA_KERNEL := $(foreach arg,$(EXTRA_KERNEL_ARGS),--extra-kernel-arg $(arg))
 CHECKOUTS_DIRECTORY := $(PWD)/checkouts
 PATCHES_DIRECTORY := $(PWD)/patches
 
-PKGS_TAG ?= $(or ${TAG}, $(shell cd $(CHECKOUTS_DIRECTORY)/pkgs && git describe --tag --always --dirty --match v[0-9]\*))
-TALOS_TAG ?= $(or ${TAG}, $(shell cd $(CHECKOUTS_DIRECTORY)/talos && git describe --tag --always --dirty --match v[0-9]\*))
-SBCOVERLAY_TAG ?= $(shell cd $(CHECKOUTS_DIRECTORY)/sbc-raspberrypi && git describe --tag --always --dirty --match v[0-9]\*)
+PKGS_TAG = $(or ${TAG}, $(shell cd $(CHECKOUTS_DIRECTORY)/pkgs && git describe --tag --always --dirty --match v[0-9]\*))
+TALOS_TAG = $(or ${TAG}, $(shell cd $(CHECKOUTS_DIRECTORY)/talos && git describe --tag --always --dirty --match v[0-9]\*))
+SBCOVERLAY_TAG = $(shell cd $(CHECKOUTS_DIRECTORY)/sbc-raspberrypi && git describe --tag --always --dirty --match v[0-9]\*)
 
 #
 # Help
@@ -96,7 +99,6 @@ debug:
 .PHONY: checkouts-talos checkouts-pkgs checkouts-sbc checkouts-rpi5 checkouts-clean
 checkouts-talos:
 	git clone -c advice.detachedHead=false --single-branch --branch "$(TALOS_VERSION)" "$(TALOS_REPOSITORY)" "$(CHECKOUTS_DIRECTORY)/talos"
-
 
 checkouts-overlays:
 	git clone -c advice.detachedHead=false --single-branch --branch "$(OVERLAY_VERSION)" "$(OVERLAY_REPOSITORY)" "$(CHECKOUTS_DIRECTORY)/overlays"
