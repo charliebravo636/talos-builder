@@ -30,6 +30,7 @@ SBCOVERLAY_IMAGE := ghcr.io/siderolabs/sbc-raspberrypi
 
 LINUX_REPOSITORY := https://github.com/raspberrypi/linux.git
 #LINUX_VERSION := 6.18.48
+LINUX_BRANCH := $(basename $(LINUX_VERSION)).y
 
 #
 # Own Registry Variables, will be fetched for ENV variables if not set in the Makefile
@@ -130,9 +131,9 @@ fetch-pkgs-tool-versions:
 #	git clone -c advice.detachedHead=false --single-branch --branch "$(SBCOVERLAY_VERSION)" "$(SBCOVERLAY_REPOSITORY)" "$(CHECKOUTS_DIRECTORY)/sbc-raspberrypi"
 
 checkouts-rpi5:
-	git clone -c advice.detachedHead=false --single-branch --branch "$(LINUX_VERSION)" "$(LINUX_REPOSITORY)" "$(CHECKOUTS_DIRECTORY)/rpi-linux"
+	git clone -c advice.detachedHead=false --single-branch --branch "$(LINUX_BRANCH)" "$(LINUX_REPOSITORY)" "$(CHECKOUTS_DIRECTORY)/rpi-linux"
 
-checkouts: checkouts-talos fetch-pkgs-versions checkouts-pkgs checkouts-sbc checkouts-rpi5
+checkouts: checkouts-talos checkouts-overlays fetch-pkgs-versions checkouts-pkgs checkouts-sbc fetch-pkgs-tool-versions checkouts-rpi5
 
 
 checkouts-clean:
