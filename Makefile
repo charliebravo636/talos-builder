@@ -14,10 +14,15 @@ endef
 #PKG_COMMIT := d8c80cc
 #TALOS_VERSION := v1.13.6
 #SBCOVERLAY_VERSION := v0.2.0
+#EXTENSIONS_VERSION := v1.13.6
 
-PKG_REPOSITORY := https://github.com/siderolabs/pkgs.git
-TALOS_REPOSITORY := https://github.com/siderolabs/talos.git
+PKG_REPOSITORY := https://github.com/siderolabs/pkgs
+TALOS_REPOSITORY := https://github.com/siderolabs/talos
+OVERLAY_REPOSITORY := https://github.com/siderolabs/overlays
 SBCOVERLAY_REPOSITORY := https://github.com/siderolabs/sbc-raspberrypi
+EXTENSIONS_REPOSITORY := https://github.com/siderolabs/extensions
+
+SBCOVERLAY_IMAGE := ghcr.io/siderolabs/sbc-raspberrypi
 
 #
 # RPI Config Builder Variables, will be fetched for ENV variables if not set in the Makefile
@@ -91,24 +96,35 @@ debug:
 checkouts-talos:
 	git clone -c advice.detachedHead=false --single-branch --branch "$(TALOS_VERSION)" "$(TALOS_REPOSITORY)" "$(CHECKOUTS_DIRECTORY)/talos"
 
+
+checkouts-overlays:
+	git clone -c advice.detachedHead=false --single-branch --branch "$(OVERLAY_VERSION)" "$(OVERLAY_REPOSITORY)" "$(CHECKOUTS_DIRECTORY)/overlays"
+    
 fetch-pkgs-versions:
 	@PKGS_VER=$$(grep -E '^PKGS[[:space:]]*\?=' $(CHECKOUTS_DIRECTORY)/talos/Makefile | awk '{print $$3}'); \
 	PKG_COMMIT=$${PKGS_VER##*-g}; \
 	PKG_VERSION=$$(echo "$$PKGS_VER" | sed -E 's/^v?([0-9]+\.[0-9]+).*/release-\1/'); \
-	echo "PKG_VERSION: $$PKG_VERSION"; \
-	echo "PKG_COMMIT: $$PKG_COMMIT"; \
+	SBCOVERLAY_VERSION=$$(grep -E 'image:[[:space:]]+$(SBCOVERLAY_IMAGE):' $(CHECKOUTS_DIRECTORY)/overlays/internal/overlays/overlays.yaml | awk -F: '{print $$3; exit}'); \
 	$(call set_state,PKG_VERSION,$$PKG_VERSION); \
-	$(call set_state,PKG_COMMIT,$$PKG_COMMIT)
+	$(call set_state,PKG_COMMIT,$$PKG_COMMIT); \
+	$(call set_state,SBCOVERLAY_VERSION,$$SBCOVERLAY_VERSION)
 
 checkouts-pkgs:
 	git clone -c advice.detachedHead=false --single-branch --branch "$(PKG_VERSION)" "$(PKG_REPOSITORY)" "$(CHECKOUTS_DIRECTORY)/pkgs"
 	cd "$(CHECKOUTS_DIRECTORY)/pkgs" && git reset --hard "$(PKG_COMMIT)"
 
+checkouts-sbc:
+	git clone -c advice.detachedHead=false --single-branch --branch "$(SBCOVERLAY_VERSION)" "$(SBCOVERLAY_REPOSITORY)" "$(CHECKOUTS_DIRECTORY)/sbc-raspberrypi"
+
 fetch-pkgs-tool-versions:
 	@LINUX_VERSION=$$(grep -E 'linux_version:[[:space:]]' $(CHECKOUTS_DIRECTORY)/pkgs/Pkgfile | awk '{print $$2}'); \
-	echo "LINUX_VERSION: $$LINUX_VERSION"; \
-	$(call set_state,LINUX_VERSION,$$LINUX_VERSION)
-
+	LINUX_SHA256=$$(grep -E 'raspberry_pi_kernel_sha256:[[:space:]]' $(CHECKOUTS_DIRECTORY)/pkgs/Pkgfile | awk '{print $$2}'); \
+	UBOOT_VERSION=$$(grep -E 'u_boot_version:[[:space:]]' $(CHECKOUTS_DIRECTORY)/sbc-raspberrypi/Pkgfile | awk '{print $$2}'); \
+	UBOOT_SHA256=$$(grep -E 'u_boot_sha256:[[:space:]]' $(CHECKOUTS_DIRECTORY)/sbc-raspberrypi/Pkgfile | awk '{print $$2}'); \
+	$(call set_state,LINUX_VERSION,$$LINUX_VERSION); \
+	$(call set_state,LINUX_SHA256,$$LINUX_SHA256); \
+	$(call set_state,UBOOT_VERSION,$$UBOOT_VERSION); \
+	$(call set_state,UBOOT_SHA256,$$UBOOT_SHA256)
 
 #checkouts:
 #	git clone -c advice.detachedHead=false --single-branch --branch "$(SBCOVERLAY_VERSION)" "$(SBCOVERLAY_REPOSITORY)" "$(CHECKOUTS_DIRECTORY)/sbc-raspberrypi"
